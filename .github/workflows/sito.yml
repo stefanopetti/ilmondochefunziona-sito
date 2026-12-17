@@ -1,0 +1,60 @@
+# Costruisce e pubblica il sito.
+# Parte da solo il lunedì mattina (ora di uscita degli episodi), una volta al giorno
+# per raccogliere le trascrizioni arrivate, e ogni volta che si modifica questo repository.
+name: Sito
+
+on:
+  schedule:
+    - cron: "17 5,6,7,9 * * 1"   # lunedì: 6:17, 7:17, 8:17, 10:17 ora italiana (inverno)
+    - cron: "43 16 * * *"        # ogni giorno nel pomeriggio
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  costruisci:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Codice del sito
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Materiale dal repository privato (sola lettura)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: stefanopetti/ilmondochefunziona-trascrizioni
+          token: ${{ secrets.TRASCRIZIONI_TOKEN }}
+          path: privato
+          persist-credentials: false
+
+      - name: Costruzione delle pagine
+        run: python3 build.py --feed "https://anchor.fm/s/1164663bc/podcast/rss" --privato privato --out _site
+
+      - name: Pacchetto per GitHub Pages
+        uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: _site
+
+  pubblica:
+    needs: costruisci
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.pubblicazione.outputs.page_url }}
+    steps:
+      - name: Pubblicazione
+        id: pubblicazione
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
