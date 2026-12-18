@@ -55,6 +55,14 @@ PALETTE = [
 e = html.escape
 
 
+def offusca(testo):
+    """Scrive l'indirizzo email come entità HTML: per chi legge non cambia nulla,
+    ma i programmi più semplici che raccolgono indirizzi per lo spam non lo riconoscono."""
+    codice = lambda t: "".join(f"&#{ord(c)};" for c in t)
+    testo = testo.replace(f"mailto:{EMAIL}", codice(f"mailto:{EMAIL}"))
+    return testo.replace(EMAIL, codice(EMAIL))
+
+
 def avviso(msg):
     print("ATTENZIONE: " + msg, file=sys.stderr)
 
@@ -351,7 +359,7 @@ def pagina(*, titolo, descrizione, canonico, corpo, radice, jsonld=None, barra="
     if jsonld:
         ld = '<script type="application/ld+json">' + json.dumps(jsonld, ensure_ascii=False).replace("</", "<\\/") + "</script>"
     robots = "" if indicizza else '<meta name="robots" content="noindex">'
-    return f"""<!DOCTYPE html>
+    return offusca(f"""<!DOCTYPE html>
 <html lang="it">
 <head>
 <meta charset="utf-8">
@@ -368,6 +376,8 @@ def pagina(*, titolo, descrizione, canonico, corpo, radice, jsonld=None, barra="
 <meta property="og:url" content="{e(canonico)}">
 <meta property="og:locale" content="it_IT">
 <meta property="og:image" content="{SITO}/copertina.jpg">
+<meta name="twitter:card" content="summary">
+<meta name="author" content="Stefano Petti">
 {robots}
 <link rel="icon" href="{radice}favicon.svg" type="image/svg+xml">
 <link rel="alternate" type="application/rss+xml" title="Il Mondo che Funziona" href="https://anchor.fm/s/1164663bc/podcast/rss">
@@ -386,7 +396,7 @@ def pagina(*, titolo, descrizione, canonico, corpo, radice, jsonld=None, barra="
 <footer class="ft"><span><a href="mailto:{EMAIL}">{EMAIL}</a></span><span><a href="{radice}privacy/">Privacy</a> · Nessun cookie su questo sito</span></footer>
 </body>
 </html>
-"""
+""")
 
 
 def piattaforme(spotify_ep=None):
@@ -466,8 +476,16 @@ def costruisci(args):
              "webFeed": "https://anchor.fm/s/1164663bc/podcast/rss", "inLanguage": "it"}
 
     # --- pagine episodio
-    for ep in episodi:
+    for i, ep in enumerate(episodi):
         rad = "../../"
+        piu_nuovo = episodi[i - 1] if i > 0 else None
+        piu_vecchio = episodi[i + 1] if i + 1 < len(episodi) else None
+        naviga = '<nav class="pn" aria-label="Altri episodi">'
+        naviga += (f'<a href="{rad}episodi/{e(piu_vecchio["url"])}/"><span>← Episodio precedente</span>{e(piu_vecchio["titolo"])}</a>'
+                   if piu_vecchio else "<span></span>")
+        naviga += (f'<a class="dx" href="{rad}episodi/{e(piu_nuovo["url"])}/"><span>Episodio successivo →</span>{e(piu_nuovo["titolo"])}</a>'
+                   if piu_nuovo else "<span></span>")
+        naviga += "</nav>"
         canon = f"{SITO}/episodi/{ep['url']}/"
         descr = testo_semplice(ep["paragrafi"][0]) if ep["paragrafi"] else ep["titolo"]
         descr = descr[:300]
@@ -491,7 +509,8 @@ def costruisci(args):
 <div class="altro">{altri}</div></aside>
 <article class="tx">{trascr}</article>
 <aside class="src" aria-label="Fonti"><h2>Fonti</h2>{fonti}</aside>
-</div>"""
+</div>
+{naviga}"""
         ld = {"@context": "https://schema.org", "@type": "PodcastEpisode", "url": canon,
               "name": ep["titolo"], "episodeNumber": ep["numero"],
               "datePublished": ep["data"].astimezone(ROMA).date().isoformat(),
@@ -560,6 +579,15 @@ def costruisci(args):
         '<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n' +
         "".join(f"<url><loc>{e(u)}</loc><lastmod>{d}</lastmod></url>\n" for u, d in urls) + "</urlset>\n",
         encoding="utf-8")
+    righe = ["# Il Mondo che Funziona", "",
+             "> Podcast settimanale in italiano di Stefano Petti: ogni lunedì una storia vera e verificata "
+             "di qualcosa che funziona, con le fonti e la trascrizione integrale di ogni episodio.", "",
+             "## Episodi", ""]
+    righe += [f"- [{x['titolo']}]({SITO}/episodi/{x['url']}/): episodio {x['numero']}, {data_lunga(x['data'])}"
+              for x in episodi]
+    righe += ["", "## Ascolta", "", f"- [Spotify]({SPOTIFY})", f"- [Apple Podcasts]({APPLE})",
+              f"- [Amazon Music]({AMAZON})", "- [Feed RSS](https://anchor.fm/s/1164663bc/podcast/rss)", ""]
+    (out / "llms.txt").write_text("\n".join(righe), encoding="utf-8")
     (out / "robots.txt").write_text(f"User-agent: *\nAllow: /\nSitemap: {SITO}/sitemap.xml\n", encoding="utf-8")
     (out / "CNAME").write_text("ilmondochefunziona.it\n", encoding="utf-8")
     (out / ".nojekyll").write_text("", encoding="utf-8")
