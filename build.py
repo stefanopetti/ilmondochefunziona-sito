@@ -92,18 +92,25 @@ def durata(testo):
     return secondi
 
 
-def audio_diretto(url):
-    """Dal link di Spotify ("…/podcast/play/<n>/https%3A%2F%2F…mp3") ricava il file vero,
-    così premendo play il browser parla solo con il server che distribuisce il file
-    (decisione del 17/12/2026: meno terze parti, niente conteggio sul sito)."""
-    m = re.search(r"/play/\d+/(https?%3A%2F%2F.+)$", url or "")
-    if m:
-        diretto = urllib.parse.unquote(m.group(1))
-        if re.match(r"https://[A-Za-z0-9.-]+/\S+$", diretto):
-            return diretto
-    if url:
-        avviso(f"audio senza file diretto, uso il link del feed: {url[:80]}")
+def audio_feed(url):
+    """Usa il link audio del feed così com'è ("anchor.fm/…/podcast/play/<n>/…mp3"): passa da Spotify,
+    che conta l'ascolto come per qualsiasi app di podcast, e poi rimanda al file su CloudFront
+    (decisione del 18/12/2026, dopo la verifica: nessun cookie, nessun altro servizio coinvolto)."""
+    if url and not re.search(r"^https://anchor\.fm/s/[^/]+/podcast/play/\d+/https?%3A%2F%2F", url):
+        avviso(f"link audio con una forma inattesa: {url[:80]}")
     return url if (url or "").startswith("https://") else ""
+
+
+def host_audio(url):
+    """Server che il browser contatta premendo play: quello del link e quello a cui rimanda.
+    Servono entrambi nella regola di sicurezza (media-src), altrimenti il lettore resta muto."""
+    host = {"https://" + urllib.parse.urlsplit(url).hostname}
+    m = re.search(r"/play/\d+/(https?%3A%2F%2F.+)$", url)
+    if m:
+        dest = urllib.parse.urlsplit(urllib.parse.unquote(m.group(1)))
+        if dest.scheme == "https" and re.fullmatch(r"[A-Za-z0-9.-]+", dest.hostname or ""):
+            host.add("https://" + dest.hostname)
+    return host
 
 
 def episodi_dal_feed(xml_bytes):
@@ -129,7 +136,7 @@ def episodi_dal_feed(xml_bytes):
             "titolo": (item.findtext("title") or "").strip(),
             "data": data,
             "secondi": durata(item.findtext("itunes:duration", "0", NS) or "0"),
-            "audio": audio_diretto(enc.get("url") if enc is not None else ""),
+            "audio": audio_feed(enc.get("url") if enc is not None else ""),
             "spotify": (item.findtext("link") or "").strip(),
             "descrizione_html": item.findtext("description") or "",
         })
@@ -450,7 +457,7 @@ def costruisci(args):
 
     for ep in episodi:
         if ep["audio"]:
-            HOST_AUDIO.add("https://" + urllib.parse.urlsplit(ep["audio"]).hostname)
+            HOST_AUDIO.update(host_audio(ep["audio"]))
     for ep in episodi:
         n = ep["numero"]
         slug = mappa.get(n)
