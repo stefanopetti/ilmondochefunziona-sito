@@ -108,3 +108,11 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.12;margin:0}
 .plat a{padding:16px}
 .pl a{padding:16px 0}
 .salta{padding:14px 16px}
+
+/* episodio precedente / successivo */
+.pn{display:grid;grid-template-columns:1fr 1fr;gap:24px;margin:48px 24px 0;border-top:1px solid var(--rule);padding-top:18px}
+.pn a{text-decoration:none;font-size:18px;line-height:1.35;display:block;min-height:44px}
+.pn a span{display:block;font:14px var(--mono);margin-bottom:6px;color:var(--soft)}
+.pn a.dx{text-align:right}
+.pn a:hover{text-decoration:underline}
+@media(max-width:600px){.pn{grid-template-columns:1fr;margin:40px 16px 0}.pn a.dx{text-align:left}}
