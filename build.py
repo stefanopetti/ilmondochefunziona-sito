@@ -55,6 +55,12 @@ PALETTE = [
 e = html.escape
 
 
+def anni_copyright():
+    """"2026" nel primo anno, poi "2026–<anno in corso>": si aggiorna da solo a ogni ricostruzione."""
+    anno = dt.datetime.now(ZoneInfo("Europe/Rome")).year
+    return "2026" if anno <= 2026 else f"2026–{anno}"
+
+
 def offusca(testo):
     """Scrive l'indirizzo email come entità HTML: per chi legge non cambia nulla,
     ma i programmi più semplici che raccolgono indirizzi per lo spam non lo riconoscono."""
@@ -400,7 +406,8 @@ def pagina(*, titolo, descrizione, canonico, corpo, radice, jsonld=None, barra="
 <main id="contenuto">
 {corpo}
 </main>
-<footer class="ft"><span><a href="mailto:{EMAIL}">{EMAIL}</a></span><span><a href="{radice}privacy/">Privacy</a> · Nessun cookie su questo sito</span></footer>
+<footer class="ft"><span><a href="mailto:{EMAIL}">{EMAIL}</a></span><span><a href="{radice}privacy/">Privacy</a> · Nessun cookie su questo sito</span>
+<p class="cr">© {anni_copyright()} Stefano Petti · Testi e trascrizioni: licenza <a href="https://creativecommons.org/licenses/by-nc-nd/4.0/deed.it" rel="license">CC BY-NC-ND 4.0</a> · Foto e disegni: tutti i diritti riservati</p></footer>
 </body>
 </html>
 """)
