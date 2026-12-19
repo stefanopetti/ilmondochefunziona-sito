@@ -120,3 +120,6 @@ h1,h2,h3{font-family:var(--serif);font-weight:700;line-height:1.12;margin:0}
 .pn a.dx{text-align:right}
 .pn a:hover{text-decoration:underline}
 @media(max-width:600px){.pn{grid-template-columns:1fr;margin:40px 16px 0}.pn a.dx{text-align:left}}
+
+/* riga del diritto d'autore */
+.ft .cr{flex-basis:100%;margin:4px 0 0;color:var(--soft);font-size:13px}
